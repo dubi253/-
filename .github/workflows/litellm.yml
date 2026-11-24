@@ -16,6 +16,7 @@ jobs:
             "prom/prometheus"
             "grafana/grafana:latest"
             "redis:latest"
+            "ghcr.io/berriai/moyai:quickstart"
           )
 
           echo "=========================================="
