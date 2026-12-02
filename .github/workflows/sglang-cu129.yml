@@ -15,10 +15,15 @@ jobs:
           # if set to "true" but frees about 6 GB
           tools-cache: false
 
+      - name: Install zstd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd
+
       - name: Pull and Package Images
         run: |
           IMAGES=(
-            "lmsysorg/sglang:dev-cu13"
+            "lmsysorg/sglang:hy4"
           )
           OUTPUT_NAME="sglang-images-dev-cu13.tar.gz"
 
@@ -33,20 +38,21 @@ jobs:
           echo "=========================================="
           echo "2. 正在合并打包并进行 gzip 极限压缩..."
           echo "=========================================="
-          docker save "${IMAGES[@]}" | gzip | split -b 4900M -d - "$OUTPUT_NAME.part"
+          # docker save "${IMAGES[@]}" | gzip | split -b 4900M -d - "$OUTPUT_NAME.part"
+          docker save "${IMAGES[@]}" | zstd -T0 -5 | split -b 5000M -d - "$OUTPUT_NAME.part.zst"
 
           echo "=========================================="
           echo "打包分片成功！SGLang 离线包总大小为："
-          du -sh "$OUTPUT_NAME".part*
+          du -sh "$OUTPUT_NAME".part.zst*
           echo "=========================================="
           echo "分片文件列表："
-          ls -lh "$OUTPUT_NAME".part*
+          ls -lh "$OUTPUT_NAME".part.zst*
           echo "=========================================="
           echo "加载镜像命令（在目标机器上执行）："
-          echo "  cat $OUTPUT_NAME.part* | docker load"
+          echo "  cat $OUTPUT_NAME.part.zst* | zstd -d | docker load"
           echo "=========================================="
 
       - name: Upload Artifact to GitHub
         uses: dubi253/upload-artifacts@v1.0.7
         with:
-          path: sglang-images-dev-cu13.tar.gz.part*
+          path: sglang-images-dev-cu13.tar.gz.part.zst*
