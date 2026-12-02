@@ -41,7 +41,7 @@ jobs:
           echo "=========================================="
           
       - name: Upload Artifact to GitHub
-        uses: dubi253/upload-artifacts@v1
+        uses: dubi253/upload-artifacts@v1.0.7
         with:
           path: paddlex-images.tar.gz.part*
 # name: Download PaddleOCR Offline Images Suite
