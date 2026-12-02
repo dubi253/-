@@ -27,19 +27,23 @@ jobs:
           echo "3. 正在合并打包并进行 gzip 极限压缩..."
           echo "=========================================="
           OUTPUT_NAME="paddlex-images.tar.gz"
-          docker save ${IMAGES[*]} | gzip > "$OUTPUT_NAME"
+          docker save ${IMAGES[*]} | gzip | split -b 4900M -d - "$OUTPUT_NAME.part"
 
           echo "=========================================="
           echo "打包成功！PaddleOCR 离线包最终大小为："
-          du -sh "$OUTPUT_NAME"
+          du -sh "$OUTPUT_NAME".part*
           echo "=========================================="
-
-      - name: Upload a Build Artifact
-        uses: actions/upload-artifact@v7
+          echo "分片文件列表："
+          ls -lh "$OUTPUT_NAME".part*
+          echo "=========================================="
+          echo "加载镜像命令（在目标机器上执行）："
+          echo "  cat $OUTPUT_NAME.part* | docker load"
+          echo "=========================================="
+          
+      - name: Upload Artifact to GitHub
+        uses: dubi253/upload-artifacts@v1
         with:
-          path: paddlex-images.tar.gz
-          archive: false
-          retention-days: 1
+          path: paddlex-images.tar.gz.part*
 # name: Download PaddleOCR Offline Images Suite
 
 # on:
