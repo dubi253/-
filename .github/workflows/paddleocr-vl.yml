@@ -12,7 +12,7 @@ jobs:
           # 定义 PaddleOCR 相关的镜像
           IMAGES=(
             "ccr-2vdh3abv-pub.cnc.bj.baidubce.com/paddlex/hps:paddlex3.6-gpu"
-            "ccr-2vdh3abv-pub.cnc.bj.baidubce.com/paddlex/hps:paddlex3.7-gpu"
+            # "ccr-2vdh3abv-pub.cnc.bj.baidubce.com/paddlex/hps:paddlex3.7-gpu"
           )
 
           echo "=========================================="
