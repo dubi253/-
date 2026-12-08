@@ -23,9 +23,9 @@ jobs:
       - name: Pull and Package Images
         run: |
           IMAGES=(
-            "lmsysorg/sglang:qwen4"
+            "lmsysorg/sglang:ergo"
           )
-          OUTPUT_NAME="sglang-images-qwen4.tar.gz"
+          OUTPUT_NAME="sglang-images-ergo.tar.gz"
 
           echo "=========================================="
           echo "1. 开始拉取 SGLang 镜像（共 ${#IMAGES[@]} 个）..."
@@ -55,4 +55,4 @@ jobs:
       - name: Upload Artifact to GitHub
         uses: dubi253/upload-artifacts@v1.0.7
         with:
-          path: sglang-images-qwen4.tar.gz.part.zst*
+          path: sglang-images-ergo.tar.gz.part.zst*
