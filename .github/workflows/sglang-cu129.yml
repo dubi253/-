@@ -39,7 +39,7 @@ jobs:
           echo "2. 正在合并打包并进行 gzip 极限压缩..."
           echo "=========================================="
           # docker save "${IMAGES[@]}" | gzip | split -b 4900M -d - "$OUTPUT_NAME.part"
-          docker save "${IMAGES[@]}" | zstd -T0 -5 | split -b 5000M -d - "$OUTPUT_NAME.part.zst"
+          docker save "${IMAGES[@]}" | zstd -T0 -10 | split -b 5000M -d - "$OUTPUT_NAME.part.zst"
 
           echo "=========================================="
           echo "打包分片成功！SGLang 离线包总大小为："
