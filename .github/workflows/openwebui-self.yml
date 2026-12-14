@@ -12,7 +12,10 @@ jobs:
         run: |
           # 定义 Open-Webui 相关的镜像
           IMAGES=(
-            "ghcr.io/open-webui/open-webui:latest"
+            # "ghcr.io/open-webui/open-webui:latest"
+            "ghcr.io/open-webui/open-terminal:latest"
+            "ghcr.io/open-webui/terminals:latest"
+            "ghcr.io/open-webui/terminals-operator:latest"
           )
 
           echo "=========================================="
