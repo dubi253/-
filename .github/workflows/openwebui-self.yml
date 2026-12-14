@@ -27,37 +27,37 @@ jobs:
             docker pull "$img"
           done
 
-      - name: Checkout Repository
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 1
+      # - name: Checkout Repository
+      #   uses: actions/checkout@v7.0.1
+      #   with:
+      #     fetch-depth: 1
 
-      - name: Build Offline-ready OpenWebUI Image
-        run: |
-          WEBUI_VERSION="ghcr.io/open-webui/open-webui:latest"
-          TARGET_IMAGE="ghcr.io/open-webui/open-webui:latest"
+      # - name: Build Offline-ready OpenWebUI Image
+      #   run: |
+      #     WEBUI_VERSION="ghcr.io/open-webui/open-webui:latest"
+      #     TARGET_IMAGE="ghcr.io/open-webui/open-webui:latest"
 
-          if [ -z "$WEBUI_VERSION" ] || [ -z "$TARGET_IMAGE" ]; then
-            echo "Error: WEBUI_VERSION 或 TARGET_IMAGE 为空"
-            exit 1
-          fi
+      #     if [ -z "$WEBUI_VERSION" ] || [ -z "$TARGET_IMAGE" ]; then
+      #       echo "Error: WEBUI_VERSION 或 TARGET_IMAGE 为空"
+      #       exit 1
+      #     fi
 
-          echo "=========================================="
-          echo "正在构建离线增强版 Open WebUI 镜像..."
-          echo "Helm 版本: $WEBUI_VERSION"
-          echo "基础镜像: $TARGET_IMAGE"
-          echo "输出标签: $TARGET_IMAGE"
-          echo "=========================================="
+      #     echo "=========================================="
+      #     echo "正在构建离线增强版 Open WebUI 镜像..."
+      #     echo "Helm 版本: $WEBUI_VERSION"
+      #     echo "基础镜像: $TARGET_IMAGE"
+      #     echo "输出标签: $TARGET_IMAGE"
+      #     echo "=========================================="
 
-          docker build \
-            --pull=false \
-            --build-arg BASE_IMAGE="$TARGET_IMAGE" \
-            -f open-webui/Dockerfile \
-            -t "$TARGET_IMAGE" \
-            open-webui
+      #     docker build \
+      #       --pull=false \
+      #       --build-arg BASE_IMAGE="$TARGET_IMAGE" \
+      #       -f open-webui/Dockerfile \
+      #       -t "$TARGET_IMAGE" \
+      #       open-webui
 
-          docker image inspect "$TARGET_IMAGE" >/dev/null
-          echo "定制镜像构建完成，已覆盖标签: $TARGET_IMAGE"
+      #     docker image inspect "$TARGET_IMAGE" >/dev/null
+      #     echo "定制镜像构建完成，已覆盖标签: $TARGET_IMAGE"
           
       - name: Save All Images
         run: |
@@ -65,7 +65,8 @@ jobs:
           echo "2. 正在合并打包并进行 gzip 极限压缩..."
           echo "=========================================="
           OUTPUT_NAME="open-webui-images.tar.gz"
-          docker save "ghcr.io/open-webui/open-webui:latest" | gzip > "$OUTPUT_NAME"
+          # docker save "ghcr.io/open-webui/open-webui:latest" | gzip > "$OUTPUT_NAME"
+          docker save "${IMAGES[@]}" | gzip > "$OUTPUT_NAME"
 
           echo "=========================================="
           echo "打包成功！Open-Webui 离线包最终大小为："
@@ -73,7 +74,7 @@ jobs:
           echo "=========================================="
 
       - name: Upload a Build Artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           path: open-webui-images.tar.gz
           archive: false
