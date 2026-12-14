@@ -16,6 +16,7 @@ jobs:
             "ghcr.io/open-webui/open-terminal:latest"
             "ghcr.io/open-webui/terminals:latest"
             "ghcr.io/open-webui/terminals-operator:latest"
+            "ghcr.io/open-webui/oikb:latest"
           )
 
           echo "=========================================="
