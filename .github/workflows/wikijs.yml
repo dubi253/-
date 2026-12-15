@@ -35,7 +35,7 @@ jobs:
           du -sh "$OUTPUT_NAME"
           echo "=========================================="
 
-          wget -c https://github.com/requarks/wiki-locales/archive/refs/heads/main.zip
+          # wget -c https://github.com/requarks/wiki-locales/archive/refs/heads/main.zip
 
           
 
@@ -46,10 +46,10 @@ jobs:
           retention-days: 1
           archive: false
 
-      - name: Upload wiki-locales to GitHub
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          path: wiki-locales-main.zip
-          retention-days: 1
-          archive: false
+      # - name: Upload wiki-locales to GitHub
+      #   uses: actions/upload-artifact@v7.0.1
+      #   with:
+      #     path: wiki-locales-main.zip
+      #     retention-days: 1
+      #     archive: false
 
