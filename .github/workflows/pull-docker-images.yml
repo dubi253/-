@@ -1,0 +1,76 @@
+name: 0-Download Docker Offline Images
+
+on:
+  workflow_dispatch: # 支持在 GitHub Action 页面手动点击按钮触发
+    inputs:
+      images:
+        description: "完整镜像名及 tag，多个可用逗号、换行或空格分隔（如 postgres:17, postgres:18）"
+        required: true
+        default: "postgres:18"
+        type: string
+      output_name:
+        description: "可选：自定义输出包文件名（留空则单镜像按镜像名生成，多镜像为 首镜像名-and-other-(N-1).tar.gz）"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and Package Images
+        id: package
+        run: |
+          set -euo pipefail
+
+          RAW_INPUT="${{ inputs.images }}"
+          mapfile -t IMAGES < <(
+            printf '%s\n' "$RAW_INPUT" \
+              | tr ',;\r' '\n\n\n' \
+              | awk '{$1=$1; if (length($0) > 0) print $0}'
+          )
+
+          COUNT="${#IMAGES[@]}"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "错误：未提供有效的镜像名称。"
+            exit 1
+          fi
+
+          FIRST_SAFE_NAME="$(printf '%s' "${IMAGES[0]}" | sed -E 's/[\/:@]+/-/g; s/^-+|-+$//g')"
+          CUSTOM_OUTPUT="$(printf '%s' "${{ inputs.output_name }}" | xargs)"
+
+          if [ -n "$CUSTOM_OUTPUT" ]; then
+            OUTPUT_NAME="$CUSTOM_OUTPUT"
+          elif [ "$COUNT" -eq 1 ]; then
+            OUTPUT_NAME="${FIRST_SAFE_NAME}.tar.gz"
+          else
+            OTHER_COUNT=$((COUNT - 1))
+            OUTPUT_NAME="${FIRST_SAFE_NAME}-and-other-${OTHER_COUNT}.tar.gz"
+          fi
+
+          echo "output_name=$OUTPUT_NAME" >> "$GITHUB_OUTPUT"
+
+          echo "=========================================="
+          echo "1. 开始拉取镜像（共 ${COUNT} 个）..."
+          echo "=========================================="
+          for img in "${IMAGES[@]}"; do
+            echo "正在下载: $img ..."
+            docker pull "$img"
+          done
+
+          echo "=========================================="
+          echo "2. 正在合并打包并进行 gzip 压缩..."
+          echo "=========================================="
+          docker save "${IMAGES[@]}" | gzip > "$OUTPUT_NAME"
+
+          echo "=========================================="
+          echo "打包成功！文件名: $OUTPUT_NAME，最终大小为："
+          du -sh "$OUTPUT_NAME"
+          echo "=========================================="
+
+      - name: Upload Artifact to GitHub
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ steps.package.outputs.output_name }}
+          retention-days: 1
+          archive: false
