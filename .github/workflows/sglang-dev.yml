@@ -1,13 +1,18 @@
-name: Download SGLang Dev Offline Image
+name: Download SGLang Offline Image
 
 on:
   workflow_dispatch: # 支持在 GitHub Action 页面手动点击按钮触发
+    inputs:
+      tag:
+        description: "SGLang 镜像 tag（默认 dev）"
+        required: false
+        default: "dev"
+        type: string
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-
       - name: Disk Space Reclaimer
         uses: insightsengineering/disk-space-reclaimer@v1.1.2
         with:
@@ -22,12 +27,14 @@ jobs:
 
       - name: Pull and Package Images
         run: |
+          TAG="${{ inputs.tag }}"
           IMAGES=(
-            "lmsysorg/sglang:dev"
+            "lmsysorg/sglang:${TAG}"
           )
-          OUTPUT_NAME="sglang-images-ergo.tar.gz"
+          OUTPUT_NAME="sglang-images-${TAG}.tar.gz"
 
           echo "=========================================="
+          echo "目标 Tag: $TAG"
           echo "1. 开始拉取 SGLang 镜像（共 ${#IMAGES[@]} 个）..."
           echo "=========================================="
           for img in "${IMAGES[@]}"; do
@@ -36,9 +43,8 @@ jobs:
           done
 
           echo "=========================================="
-          echo "2. 正在合并打包并进行 gzip 极限压缩..."
+          echo "2. 正在合并打包并进行 zstd 压缩..."
           echo "=========================================="
-          # docker save "${IMAGES[@]}" | gzip | split -b 4900M -d - "$OUTPUT_NAME.part"
           docker save "${IMAGES[@]}" | zstd -T0 -10 | split -b 5000M -d - "$OUTPUT_NAME.part.zst"
 
           echo "=========================================="
@@ -55,4 +61,4 @@ jobs:
       - name: Upload Artifact to GitHub
         uses: dubi253/upload-artifacts@v1.0.7
         with:
-          path: sglang-images-ergo.tar.gz.part.zst*
+          path: sglang-images-${{ inputs.tag }}.tar.gz.part.zst*
