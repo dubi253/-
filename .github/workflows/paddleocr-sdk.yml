@@ -19,5 +19,4 @@ jobs:
         with:
           path: |
             PaddleOCR/deploy/paddleocr_vl_docker/hps/paddlex_hps_PaddleOCR-VL-1.8_sdk*
-          archive: false
           retention-days: 1
