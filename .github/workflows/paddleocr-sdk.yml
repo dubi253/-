@@ -7,10 +7,18 @@ jobs:
   download-and-upload:
     runs-on: ubuntu-latest
     steps:
-      - name: Clone PaddleOCR and download SDK
+      - name: Checkout PaddleOCR repository
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: PaddlePaddle/PaddleOCR
+          path: PaddleOCR
+          sparse-checkout: |
+            deploy/paddleocr_vl_docker/hps
+          sparse-checkout-cone-mode: false
+
+      - name: Run prepare.sh to download SDK
+        working-directory: PaddleOCR/deploy/paddleocr_vl_docker/hps
         run: |
-          git clone --depth 1 https://github.com/PaddlePaddle/PaddleOCR.git
-          cd PaddleOCR/deploy/paddleocr_vl_docker/hps
           cp .env.example .env
           bash prepare.sh
 
