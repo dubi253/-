@@ -1,0 +1,23 @@
+name: Download PaddleOCR-VL SDK
+
+on:
+  workflow_dispatch: # 支持在 GitHub 页面手动触发执行
+
+jobs:
+  download-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone PaddleOCR and download SDK
+        run: |
+          git clone --depth 1 https://github.com/PaddlePaddle/PaddleOCR.git
+          cd PaddleOCR/deploy/paddleocr_vl_docker/hps
+          cp .env.example .env
+          bash prepare.sh
+
+      - name: Upload SDK as Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: |
+            PaddleOCR/deploy/paddleocr_vl_docker/hps/paddlex_hps_PaddleOCR-VL-1.8_sdk*
+          archive: false
+          retention-days: 1
