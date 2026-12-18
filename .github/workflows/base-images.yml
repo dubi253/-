@@ -66,6 +66,8 @@ jobs:
             "grafana/grafana:latest"
             "prom/prometheus:latest"
             "smallstep/step-ca:latest"
+            "gitlab/gitlab-runner:latest"
+            "gitlab/gitlab-runner-helper:latest"
             )
 
           echo "=========================================="
