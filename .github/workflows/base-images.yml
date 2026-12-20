@@ -62,6 +62,7 @@ jobs:
             "redis:latest"
             "memcached:latest"
             "rabbitmq:management"
+            "rust:slim"
             "mongo:9"
             "grafana/grafana:latest"
             "prom/prometheus:latest"
