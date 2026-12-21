@@ -89,6 +89,17 @@ jobs:
             echo "pgvector/pgvector:pg18" >> images.txt
           fi
 
+          # open terminal 三个组件应该用helm 配置激活自动提取,当前这样是兼容模式, 需要修改
+          if ! grep -qxF "ghcr.io/open-webui/open-terminal:latest" images.txt; then
+            echo "ghcr.io/open-webui/open-terminal:latest" >> images.txt
+          fi
+          if ! grep -qxF "ghcr.io/open-webui/terminals:latest" images.txt; then
+            echo "ghcr.io/open-webui/terminals:latest" >> images.txt
+          fi
+          if ! grep -qxF "ghcr.io/open-webui/terminals-operator:latest" images.txt; then
+            echo "ghcr.io/open-webui/terminals-operator:latest" >> images.txt
+          fi
+
           echo "========================================"
           echo "       待拉取镜像列表"
           echo "========================================"
