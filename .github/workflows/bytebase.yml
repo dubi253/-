@@ -1,0 +1,251 @@
+name: Package Bytebase Resources
+
+on:
+  workflow_dispatch:
+    inputs:
+      bytebase_version:
+        description: "指定 Bytebase 版本（留空则读取 Helm values.yaml 中的 bytebase.version）"
+        required: false
+        type: string
+        default: ""
+  # schedule:
+  #   - cron: '0 0 * * 0' # 可选：每周自动运行一次
+
+jobs:
+  package-resources:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      # ========== 1. 设置 Kubernetes 工具 ==========
+      - name: Setup Kubernetes Tools
+        uses: yokawasa/action-setup-kube-tools@v0.14.1
+        with:
+          setup-tools: |
+            helm
+            yq
+          helm: "latest"
+          yq: "latest"
+
+      # ========== 2. 提取 Bytebase 版本号与目标镜像 ==========
+      - name: Extract Bytebase Version from Helm
+        id: bytebase_vars
+        run: |
+          helm repo add bytebase https://bytebase.github.io/bytebase
+          helm repo update
+
+          CHART_VERSION=$(helm show chart bytebase/bytebase | yq e '.version' -)
+          DEFAULT_BB_VER=$(helm show values bytebase/bytebase | yq e '.bytebase.version' -)
+          INPUT_BB_VER="${{ inputs.bytebase_version }}"
+
+          if [ -n "$INPUT_BB_VER" ]; then
+            BB_VERSION="$INPUT_BB_VER"
+          elif [ -n "$DEFAULT_BB_VER" ] && [ "$DEFAULT_BB_VER" != "null" ]; then
+            BB_VERSION="$DEFAULT_BB_VER"
+          else
+            echo "Error: 无法从 Helm Chart 提取 Bytebase 版本号"
+            exit 1
+          fi
+
+          TARGET_IMAGE="bytebase/bytebase:${BB_VERSION}"
+          echo "Chart 版本: ${CHART_VERSION:-unknown}"
+          echo "检测到的 Bytebase 版本为: $BB_VERSION"
+          echo "chart_version=${CHART_VERSION:-latest}" >> $GITHUB_OUTPUT
+          echo "version=$BB_VERSION" >> $GITHUB_OUTPUT
+          echo "target_image=$TARGET_IMAGE" >> $GITHUB_OUTPUT
+
+      # ========== 3. 提取镜像列表 ==========
+      - name: Extract Images List
+        id: list_images
+        run: |
+          helm repo add bytebase https://bytebase.github.io/bytebase 2>/dev/null || true
+          helm repo update
+
+          BB_VERSION="${{ steps.bytebase_vars.outputs.version }}"
+          TARGET_IMAGE="${{ steps.bytebase_vars.outputs.target_image }}"
+
+          # 1) 从渲染后的模板提取显式带有 image 字段的引用
+          helm template my-bytebase bytebase/bytebase \
+            --set-string "bytebase.version=${BB_VERSION}" \
+            --set "bytebase.option.externalPg.escapePassword=true" | \
+            yq e '.. | select(has("image")) | .image | select(. != null)' - | \
+            sort -u > images.txt
+
+          # 2) 提取 busybox init 容器镜像（如 values.yaml 中定义了 bytebase.busyboxVersion）
+          BUSYBOX_VER=$(helm show values bytebase/bytebase | yq e '.bytebase.busyboxVersion // "1.37.0"' -)
+          if [ -n "$BUSYBOX_VER" ] && [ "$BUSYBOX_VER" != "null" ]; then
+            echo "busybox:${BUSYBOX_VER}" >> images.txt
+          fi
+
+          # 3) 确保主镜像在列表中
+          echo "$TARGET_IMAGE" >> images.txt
+
+          # 清理空行、分隔符与去重
+          sed -i '/---/d' images.txt
+          sed -i '/^\s*$/d' images.txt
+          sort -u -o images.txt images.txt
+
+          # 如需离线自带外部 PostgreSQL 镜像，可按需取消下方注释：
+          # if ! grep -qxF "postgres:16-alpine" images.txt; then
+          #   echo "postgres:16-alpine" >> images.txt
+          # fi
+
+          echo "========================================"
+          echo "       待拉取镜像列表"
+          echo "========================================"
+          cat images.txt
+          echo "========================================"
+          echo "共计 $(wc -l < images.txt) 个镜像"
+          echo "========================================"
+
+      # ========== 4. 拉取所有官方镜像 ==========
+      - name: Pull All Official Images
+        run: |
+          mapfile -t IMAGES < images.txt
+
+          if [ ${#IMAGES[@]} -eq 0 ]; then
+            echo "Error: 未找到任何镜像！"
+            exit 1
+          fi
+
+          echo "=========================================="
+          echo "正在拉取所有官方镜像 (共 ${#IMAGES[@]} 个)..."
+          echo "=========================================="
+          for img in "${IMAGES[@]}"; do
+            echo "正在下载: $img ..."
+            docker pull "$img"
+          done
+          echo "所有官方镜像拉取完成。"
+
+      # ========== 5. 打包完整的 Helm Chart ==========
+      - name: Package Full Helm Chart
+        run: |
+          helm repo add bytebase https://bytebase.github.io/bytebase
+          helm repo update
+
+          echo "正在拉取 Chart 源码..."
+          helm pull bytebase/bytebase --untar --untardir ./bytebase-chart-src
+
+          CHART_DIR=$(find ./bytebase-chart-src -maxdepth 1 -type d | tail -n 1)
+          echo "Chart 目录: $CHART_DIR"
+
+          if [ -f "$CHART_DIR/Chart.yaml" ] && yq e '.dependencies' "$CHART_DIR/Chart.yaml" | grep -qv 'null'; then
+            echo "正在构建 Chart 依赖..."
+            rm -f "$CHART_DIR/Chart.lock"
+            helm dependency build "$CHART_DIR"
+          fi
+
+          echo "正在打包完整的 Helm Chart..."
+          OUTPUT_NAME="bytebase-helm-full.tar.gz"
+          tar -czf "$OUTPUT_NAME" -C "$CHART_DIR" .
+
+          echo "========================================"
+          echo "  Helm 完整包大小: $(du -sh "$OUTPUT_NAME" | cut -f1)"
+          echo "========================================"
+
+      # ========== 6. 上传 Helm Artifact ==========
+      - name: Upload Helm Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bytebase-helm-package
+          path: bytebase-helm-full.tar.gz
+          archive: false
+          retention-days: 1
+
+      # ========== 7. 保存所有镜像 ==========
+      - name: Save All Images
+        run: |
+          mapfile -t IMAGES < images.txt
+
+          echo "=========================================="
+          echo "正在保存所有镜像..."
+          echo "=========================================="
+          OUTPUT_NAME="bytebase-images.tar.gz"
+
+          docker save "${IMAGES[@]}" | gzip > "$OUTPUT_NAME"
+
+          echo "=========================================="
+          echo "打包成功！最终大小："
+          du -sh "$OUTPUT_NAME"
+          echo "========================================"
+
+      # ========== 8. 上传镜像 Artifact ==========
+      - name: Upload Images Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bytebase-images-package
+          path: bytebase-images.tar.gz
+          archive: false
+          retention-days: 1
+
+      # ========== 9. 生成部署说明 ==========
+      - name: Generate Deployment Instructions
+        run: |
+          BB_VERSION="${{ steps.bytebase_vars.outputs.version }}"
+
+          cat > deployment-instructions.md <<EOF
+          # Bytebase 离线部署指南
+
+          - 打包目标版本：\`${BB_VERSION}\`
+
+          ## 前提条件
+          - 已有可访问的 Kubernetes 集群
+          - 已安装 \`kubectl\` 和 \`helm\` 客户端
+          - 准备好外部 PostgreSQL（生产环境推荐）或持久化存储（PVC）
+
+          ## 部署步骤
+
+          1. **加载镜像到目标集群**
+             \`\`\`bash
+             # 将 bytebase-images.tar.gz 传输到目标节点并加载（或推送至私有镜像仓库）
+             gunzip -c bytebase-images.tar.gz | docker load
+             \`\`\`
+
+          2. **解压并安装 Helm Chart**
+             \`\`\`bash
+             tar -xzf bytebase-helm-full.tar.gz
+
+             # 注意：若 externalPg.url 包含特殊字符（如 ? 或 &），请务必加引号
+             helm install bytebase . \\
+               --namespace bytebase \\
+               --create-namespace \\
+               --set-string "bytebase.version=${BB_VERSION}" \\
+               --set "bytebase.persistence.enabled=true" \\
+               --set "bytebase.persistence.storageClass=your-storage-class" \\
+               --set "bytebase.persistence.storage=10Gi"
+             \`\`\`
+
+          3. **验证部署**
+             \`\`\`bash
+             kubectl get pods -n bytebase
+             kubectl get svc -n bytebase
+             \`\`\`
+
+          ## 重要配置说明
+
+          1. **持久化与外部 PostgreSQL**
+             - 生产环境建议配置外部 PostgreSQL（\`bytebase.option.externalPg.url\` 或 Secret），并合理配置持久化存储。
+          2. **升级与高可用注意**
+             - 当前官方 Helm Chart 默认渲染单副本 StatefulSet；如需多副本高可用，需结合外部共享 PostgreSQL 与 \`--ha\` 参数自行定制拓扑。
+             - 若使用 \`helm upgrade --wait\` 或 \`--atomic\`，请适当调大 \`--timeout\` 以避免元数据迁移超时。
+
+          ## 资源清理
+          \`\`\`bash
+          helm uninstall bytebase -n bytebase
+          kubectl delete namespace bytebase
+          \`\`\`
+          EOF
+
+          echo "部署指南已生成：deployment-instructions.md"
+
+      # ========== 10. 上传部署指南 ==========
+      - name: Upload Deployment Instructions
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: bytebase-deployment-guide
+          path: deployment-instructions.md
+          retention-days: 1
