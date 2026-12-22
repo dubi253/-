@@ -2,12 +2,12 @@ name: Download SGLang Dev Offline Image
 
 on:
   workflow_dispatch: # 支持在 GitHub Action 页面手动点击按钮触发
-    inputs:
-      tag:
-        description: "SGLang 镜像 tag（默认 dev）"
-        required: false
-        default: "dev"
-        type: string
+    # inputs:
+    #   tag:
+    #     description: "SGLang 镜像 tag（默认 dev）"
+    #     required: false
+    #     default: "dev"
+    #     type: string
 
 jobs:
   build:
@@ -27,11 +27,11 @@ jobs:
 
       - name: Pull and Package Images
         run: |
-          TAG="${{ inputs.tag }}"
+          # TAG="${{ inputs.tag }}"
           IMAGES=(
-            "lmsysorg/sglang:${TAG}"
+            "lmsysorg/sglang-nightly:dev"
           )
-          OUTPUT_NAME="sglang-images-${TAG}.tar.gz"
+          OUTPUT_NAME="sglang-nightly-images.tar.gz"
 
           echo "=========================================="
           echo "目标 Tag: $TAG"
@@ -61,4 +61,4 @@ jobs:
       - name: Upload Artifact to GitHub
         uses: dubi253/upload-artifacts@v1.0.7
         with:
-          path: sglang-images-${{ inputs.tag }}.tar.gz.part.zst*
+          path: sglang-nightly-images.tar.gz.part.zst*
