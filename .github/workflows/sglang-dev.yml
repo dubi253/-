@@ -29,7 +29,8 @@ jobs:
         run: |
           # TAG="${{ inputs.tag }}"
           IMAGES=(
-            "lmsysorg/sglang-nightly:dev"
+            # "lmsysorg/sglang-nightly:dev"
+            "lmsysorg/sglang:glm-5.4"
           )
           OUTPUT_NAME="sglang-nightly-images.tar.gz"
 
