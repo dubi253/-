@@ -32,7 +32,7 @@ jobs:
             # "lmsysorg/sglang-nightly:dev"
             "lmsysorg/sglang:glm-5.4"
           )
-          OUTPUT_NAME="sglang-nightly-images.tar.gz"
+          OUTPUT_NAME="sglang-glm5.4-images.tar.gz"
 
           echo "=========================================="
           echo "目标 Tag: $TAG"
@@ -62,4 +62,4 @@ jobs:
       - name: Upload Artifact to GitHub
         uses: dubi253/upload-artifacts@v1.0.7
         with:
-          path: sglang-nightly-images.tar.gz.part.zst*
+          path: sglang-glm5.4-images.tar.gz.part.zst*
