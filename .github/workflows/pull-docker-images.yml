@@ -13,11 +13,24 @@ on:
         required: false
         default: ""
         type: string
+      clean_disk:
+        description: "是否开启磁盘清理以释放空间（拉取大镜像或遇到磁盘空间不足时可勾选）"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Disk Space Reclaimer
+        if: ${{ inputs.clean_disk }}
+        uses: insightsengineering/disk-space-reclaimer@v1.1.2
+        with:
+          # this might remove tools that are actually needed,
+          # if set to "true" but frees about 6 GB
+          tools-cache: false
+
       - name: Pull and Package Images
         id: package
         run: |
