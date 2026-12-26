@@ -1,4 +1,4 @@
-name: Download GitLab CE Offline Images Suite
+name: Download GitLab EE Offline Images Suite
 
 on:
   workflow_dispatch: # 支持在 GitHub Action 页面手动点击按钮触发
@@ -7,32 +7,61 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull and Package GitLab CE Image
+      - name: Pull and Package GitLab EE and Model Gateway Images
         run: |
-          # 定义 GitLab CE 镜像
+          set -euo pipefail
+
+          GITLAB_IMAGE="gitlab/gitlab-ee:latest"
+          echo "=========================================="
+          echo "1. 拉取 GitLab EE 镜像: $GITLAB_IMAGE ..."
+          echo "=========================================="
+          docker pull "$GITLAB_IMAGE"
+
+          echo "=========================================="
+          echo "2. 解析 GitLab EE 版本号并匹配 Model Gateway 镜像..."
+          echo "=========================================="
+          # 从镜像内读取 GitLab 版本号，并去掉可能存在的 -ee 后缀
+          RAW_VERSION="$(docker run --rm --entrypoint "" "$GITLAB_IMAGE" cat /opt/gitlab/version-manifest.txt 2>/dev/null | awk '/^gitlab-ee / {print $2}' || true)"
+          if [ -z "$RAW_VERSION" ]; then
+            RAW_VERSION="$(docker run --rm --entrypoint "" "$GITLAB_IMAGE" cat /opt/gitlab/embedded/service/gitlab-rails/VERSION 2>/dev/null | tr -d '[:space:]' || true)"
+          fi
+
+          CLEAN_VERSION="${RAW_VERSION%-ee}"
+          CLEAN_VERSION="${CLEAN_VERSION#v}"
+
+          if [ -z "$CLEAN_VERSION" ]; then
+            echo "错误：无法从 $GITLAB_IMAGE 中自动识别版本号！"
+            exit 1
+          fi
+
+          GATEWAY_IMAGE="gitlab/model-gateway:self-hosted-v${CLEAN_VERSION}-ee"
+          echo "识别到的 GitLab 版本: ${CLEAN_VERSION}"
+          echo "对应 Model Gateway 镜像: ${GATEWAY_IMAGE}"
+
+          echo "=========================================="
+          echo "3. 拉取匹配的 Model Gateway 镜像..."
+          echo "=========================================="
+          docker pull "$GATEWAY_IMAGE"
+
           IMAGES=(
-            "gitlab/gitlab-ce:latest"
+            "$GITLAB_IMAGE"
+            "$GATEWAY_IMAGE"
           )
+
           echo "=========================================="
-          echo "1. 开始拉取 GitLab CE 镜像（共 ${#IMAGES[@]} 个）..."
+          echo "4. 合并打包并进行 gzip 压缩（共 ${#IMAGES[@]} 个镜像）..."
           echo "=========================================="
-          for img in "${IMAGES[@]}"; do
-            echo "正在下载: $img ..."
-            docker pull "$img"
-          done
-          echo "=========================================="
-          echo "2. 正在合并打包并进行 gzip 极限压缩..."
-          echo "=========================================="
-          OUTPUT_NAME="gitlab-ce-image.tar.gz"
+          OUTPUT_NAME="gitlab-ee-image.tar.gz"
           docker save "${IMAGES[@]}" | gzip > "$OUTPUT_NAME"
-          
+
           echo "=========================================="
-          echo "打包成功！GitLab CE 离线包最终大小为："
-          du -sh "$OUTPUT_NAME"
+          echo "打包成功！离线包信息如下："
+          ls -lh "$OUTPUT_NAME"
           echo "=========================================="
+
       - name: Upload a Build Artifact
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
-          path: gitlab-ce-image.tar.gz
+          path: gitlab-ee-image.tar.gz
           archive: false
           retention-days: 1
